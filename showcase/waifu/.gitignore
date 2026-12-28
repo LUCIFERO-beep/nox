@@ -1,0 +1,3 @@
+.env
+client/audio/
+chat_history.json

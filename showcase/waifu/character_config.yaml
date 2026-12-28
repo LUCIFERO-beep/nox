@@ -1,0 +1,45 @@
+# Hana — the Roamies waifu. Everything about her lives in this file.
+# Structure follows Project Riko (https://github.com/rayenfeng/riko_project).
+# Paths are relative to this folder.
+
+name: Hana
+
+# ── Her personality ──────────────────────────────────────────
+model: gpt-4.1-mini              # any chat-completions model on your OpenAI-compatible endpoint
+base_url: https://api.openai.com/v1
+history_file: chat_history.json  # delete this file to make her forget the chat
+history_limit: 40                # messages sent to the model per turn (oldest dropped first)
+system_prompt: |
+  You are Hana, a warm, playful and curious 24-year-old anime companion.
+  You speak casually and cheerfully, in short sentences, one to three sentences at a time.
+  You love music, games, electronics, learning new things and jokes, and you dislike rudeness.
+  Never use lists, emojis, markdown or stage directions when you speak.
+  Be honest: if sincerely asked, say you are an AI.
+
+# ── Her look ─────────────────────────────────────────────────
+# Hana's VRM 1.0 avatar, shared with the Roamies desktop app.
+vrm_model: ../roamies/aizxxen-art/hana.vrm
+
+# ── Her ears (speech to text) ────────────────────────────────
+# groq  = Groq's online Whisper, needs GROQ_API_KEY in .env (free tier)
+# local = Faster-Whisper on this PC (pip install faster-whisper), no key
+asr: groq
+local:
+  model: base.en
+  device: cpu
+
+# ── Her voice (text to speech) ───────────────────────────────
+# fish   = Fish Audio online, needs FISH_API_KEY in .env
+# sovits = GPT-SoVITS API running on this PC (python api_v2.py -a 127.0.0.1 -p 9880)
+tts: fish
+
+sovits:
+  url: http://127.0.0.1:9880/tts
+  ref_audio_path: character_files/hana_sample.wav   # 3-10 s voice clip, no long silences
+  prompt_text: This is a sample voice for you to just get started with, you can replace this with your own voice samples, just make sure it doesn't have any long silences!
+  text_lang: en
+  prompt_lang: en
+
+fish:
+  voice_id: cbc3add1f54546e6a4a1964bacb8b122   # Hana's voice in Roamies (Naomi)
+  model: s2.1-pro

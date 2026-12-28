@@ -1,0 +1,68 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#060b0d;color:#9fd;font:12px monospace}
+canvas{display:block;position:absolute} #err{position:fixed;right:8px;top:8px;color:#f88;white-space:pre-wrap;z-index:9;text-align:right}
+.lbl{position:absolute;color:#8ecfe6;font:12px monospace;text-align:center}
+</style></head><body>
+<div id="err"></div>
+<div id="wrap"></div>
+<script>window.Roamie = {};</script>
+<script src="../people.js?v=639338868875314324"></script>
+<script src="../lookfull.js?v=639338868875314324"></script>
+<script src="../look3d.js?v=639338868875314324"></script>
+<script src="../lookvrm.js?v=639338868875314324"></script>
+<script src="../lookhana.js?v=639338868875314324"></script>
+<script>
+window.onerror = (m, s, l) => { document.getElementById('err').textContent += m + ' @' + l + '\n'; };
+const base = { t: 0.7, open: 1, look: [0.15, 0], mode: null, voice: null, act: null, actA: 0, vx: 0, sq: 0, wide: 0, dizzy: 0, happy: 0, sleepy: 0, mouth: null, brow: null, reduced: false, level: 0 };
+const states = [
+  ['calm', {}], ['happy', { happy: 1, mouth: 'grin' }], ['wave', { act: 'wave', actA: 0.9 }], ['hype', { act: 'hype', actA: 0.7 }],
+  ['motivate', { act: 'motivate', actA: 0.9 }], ['remind', { act: 'remind', actA: 0.9 }], ['listen', { mode: 'listen' }],
+  ['think', { mode: 'think' }], ['talk', { mode: 'talk', level: 0.8, mouth: 'talk2' }], ['sad', { act: 'upset', actA: 0.6, mouth: 'frown' }],
+  ['dizzy', { dizzy: 1 }], ['sleepy', { sleepy: 1 }], ['surprised', { wide: 1, mouth: 'o' }], ['frown', { mouth: 'frown', brow: 'angry', happy: 0 }],
+];
+const W = 216, H = 312, cols = 7;
+const wrap = document.getElementById('wrap');
+const ro = Roamie.people.aizxxen;
+const tiles = [];
+function add(label, w, h, left, top, bg, draw) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  cv.style.left = left + 'px'; cv.style.top = top + 'px'; cv.style.background = bg;
+  const lb = document.createElement('div'); lb.className = 'lbl'; lb.textContent = label;
+  lb.style.left = left + 'px'; lb.style.width = w + 'px'; lb.style.top = (top + h + 3) + 'px';
+  wrap.appendChild(cv); wrap.appendChild(lb);
+  tiles.push({ cv, draw });
+}
+states.forEach(([label, st], i) => add(label, W, H, (i % cols) * W, Math.floor(i / cols) * (H + 22), '#0d1b1f', (cv) => {
+  const c = cv.getContext('2d'); c.clearRect(0, 0, W, H);
+  ro.body({ ctx: c, put() {}, L: 4, th: () => 0.6 }, W / 2, H / 2 + 4, 44, Object.assign({}, base, st));
+}));
+const y0 = 2 * (H + 22) + 8;
+const mk = (label, left, w, h, scale, wx, wy, r, st) => add(label, w, h, left, y0, '#0a1416', (cv) => {
+  const c = cv.getContext('2d'); c.clearRect(0, 0, w, h); c.setTransform(scale, 0, 0, scale, 0, 0);
+  ro.body({ ctx: c, put() {}, L: 4, th: () => 0.6 }, wx, wy, r, Object.assign({}, base, st));
+});
+mk('tile 208x150 r44', 0, 416, 300, 2, 104, 90, 44, {});
+mk('small r22', 430, 208, 150, 2, 52, 82, 22, { happy: 0.8 });
+mk('buddy 300x300 wave', 650, 300, 300, 1, 150, 186, 44, { act: 'wave', actA: 0.9 });
+mk('guide 230x300 listen', 965, 230, 300, 1, 115, 168, 44, { mode: 'listen' });
+mk('happy 300', 1200, 300, 300, 1, 150, 186, 44, { happy: 1, mouth: 'grin' });
+const y1 = y0 + 335;
+const mk2 = (label, left, w, h, scale, wx, wy, r, st) => add(label, w, h, left, y1, '#0a1416', (cv) => {
+  const c = cv.getContext('2d'); c.clearRect(0, 0, w, h); c.setTransform(scale, 0, 0, scale, 0, 0);
+  ro.body({ ctx: c, put() {}, L: 4, th: () => 0.6 }, wx, wy, r, Object.assign({}, base, st));
+});
+mk2('talk 300', 0, 300, 300, 1, 150, 186, 44, { mode: 'talk', level: 0.9, mouth: 'talk2' });
+mk2('sad 300', 300, 300, 300, 1, 150, 186, 44, { act: 'upset', actA: 0.6, mouth: 'frown' });
+mk2('dizzy 300', 600, 300, 300, 1, 150, 186, 44, { dizzy: 1 });
+mk2('sleepy 300', 900, 300, 300, 1, 150, 186, 44, { sleepy: 1 });
+mk2('reduced hype', 1200, 300, 300, 1, 150, 186, 44, { reduced: true, happy: 1, act: 'hype', actA: 0.8 });
+let frames = 0;
+function loop() {
+  frames++;
+  for (const q of tiles) q.draw(q.cv);
+  document.title = 'hana ' + (Roamie.lookhana && Roamie.lookhana.status) + ' frames ' + frames;
+  if (frames < 2000) requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>

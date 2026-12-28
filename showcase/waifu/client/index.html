@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hana — Roamies waifu</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { --mint: #78ffe2; --ink: #eaf4ff; --dim: #8aa0b8; --panel: rgba(10, 16, 26, .72); --edge: rgba(120, 255, 226, .22); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(1200px 800px at 50% 35%, #16233a 0%, #0a101a 55%, #05080d 100%); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+    canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #start { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: rgba(5, 8, 13, .82); cursor: pointer; text-align: center; padding: 24px; }
+    #start h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: .04em; color: var(--mint); }
+    #start p { margin: 0; color: var(--dim); max-width: 420px; }
+    #start .go { margin-top: 8px; padding: 10px 26px; border: 1px solid var(--edge); border-radius: 999px; color: var(--ink); background: var(--panel); }
+    #hud { position: fixed; left: 18px; top: 16px; z-index: 5; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+    #hud .name { font-size: 18px; font-weight: 600; letter-spacing: .05em; color: var(--mint); text-shadow: 0 0 16px rgba(120, 255, 226, .35); }
+    #status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); }
+    #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #456; box-shadow: 0 0 0 0 transparent; }
+    body[data-state="listening"] #status::before { background: #ff6b7a; box-shadow: 0 0 12px #ff6b7a; }
+    body[data-state="thinking"] #status::before { background: #ffd166; box-shadow: 0 0 12px #ffd166; }
+    body[data-state="speaking"] #status::before { background: var(--mint); box-shadow: 0 0 12px var(--mint); }
+    #reset { position: fixed; right: 18px; top: 16px; z-index: 6; background: var(--panel); color: var(--dim); border: 1px solid var(--edge); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 12px; cursor: pointer; }
+    #reset:hover { color: var(--ink); border-color: var(--mint); }
+    #bottom { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 8; width: min(680px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+    #lines { min-height: 20px; text-align: center; pointer-events: none; }
+    #heard { margin: 0 0 4px; font-size: 12px; color: var(--dim); font-style: italic; min-height: 16px; }
+    #reply { margin: 0; font-size: 16px; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, .8); min-height: 22px; }
+    #error { margin: 0; font-size: 12px; color: #ff9aa5; text-align: center; min-height: 0; }
+    #bar { display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; padding: 6px; backdrop-filter: blur(10px); }
+    #text { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--ink); font: inherit; padding: 6px 12px; }
+    #text::placeholder { color: #5d7189; }
+    button.talk { user-select: none; touch-action: none; border: 1px solid var(--edge); background: rgba(120, 255, 226, .1); color: var(--mint); border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    button.talk.held, button.talk:active { background: rgba(255, 107, 122, .2); border-color: #ff6b7a; color: #ffd7dc; }
+    button.send { border: 1px solid var(--edge); background: var(--mint); color: #04120f; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    #hint { text-align: center; font-size: 11px; color: #5d7189; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/",
+        "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.1/lib/three-vrm.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body data-state="idle">
+  <canvas id="stage" aria-label="Hana avatar"></canvas>
+
+  <div id="start">
+    <h1>Hana</h1>
+    <p>Your Roamies waifu. She hears you, thinks, and answers out loud with her lips moving in time.</p>
+    <p>Needs a browser with WebGL, a microphone, and speakers or headphones.</p>
+    <div class="go">Click to start</div>
+  </div>
+
+  <div id="hud">
+    <div class="name" id="name">Hana</div>
+    <div id="status"><span id="statusText">Loading...</span></div>
+  </div>
+  <button id="reset" type="button" title="Forget the conversation">New chat</button>
+
+  <div id="bottom">
+    <div id="lines">
+      <p id="heard"></p>
+      <p id="reply"></p>
+    </div>
+    <p id="error"></p>
+    <div id="bar">
+      <input id="text" type="text" autocomplete="off" maxlength="2000" placeholder="Type to her, or hold Talk..." aria-label="Message for Hana">
+      <button id="send" class="send" type="button">Send</button>
+      <button id="talk" class="talk" type="button">Hold to talk</button>
+    </div>
+    <div id="hint">Hold <b>Space</b> or the Talk button to speak. Drag to spin her, scroll to zoom.</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (s, text) => { document.body.dataset.state = s; $('statusText').textContent = text; };
+    const showError = (msg) => { $('error').textContent = msg || ''; };
+
+    // ── Scene ─────────────────────────────────────────────────
+    const canvas = $('stage');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 20);
+    scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x1a2233, 1.1));
+    const key = new THREE.DirectionalLight(0xffffff, Math.PI * 0.9);
+    key.position.set(1, 1.2, 1.4);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x78ffe2, 0.9);
+    rim.position.set(-1.2, 0.8, -1);
+    scene.add(rim);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight, false);
+    });
+
+    // ── Load her (Hana's VRM from Roamies) ────────────────────
+    const loader = new GLTFLoader();
+    loader.register((parser) => new VRMLoaderPlugin(parser));
+    let vrm = null;
+    try {
+      vrm = (await loader.loadAsync('/avatar.vrm')).userData.vrm;
+      VRMUtils.rotateVRM0(vrm); // older VRM 0.x models face away without this
+      scene.add(vrm.scene);
+
+      // Arms down. VRM 0.x models are mirrored on this axis, so the angle flips.
+      const arm = vrm.meta.metaVersion === '0' ? -1.3 : 1.3;
+      vrm.humanoid.getNormalizedBoneNode('leftUpperArm').rotation.z = -arm;
+      vrm.humanoid.getNormalizedBoneNode('rightUpperArm').rotation.z = arm;
+    } catch (e) {
+      setStatus('idle', 'Avatar failed to load');
+      showError('Avatar failed to load: ' + (e?.message || e));
+    }
+
+    // ── Camera framed by her head height; drag to rotate, scroll to zoom ──
+    const controls = new OrbitControls(camera, renderer.domElement);
+    if (vrm) {
+      const headY = vrm.humanoid.getNormalizedBoneNode('head').getWorldPosition(new THREE.Vector3()).y;
+      camera.position.set(0, headY * 0.98, headY * 1.45);
+      controls.target.set(0, headY * 0.92, 0);
+      controls.minDistance = 0.5;
+      controls.maxDistance = 5;
+      controls.enablePan = false;
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.update();
+    }
+
+    // ── Voice playback + lip-sync analyser ────────────────────
+    const voice = new Audio();
+    voice.preload = 'auto';
+    let audioCtx = null, analyser = null, samples = null;
+    const wireAudio = () => {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      samples = new Float32Array(analyser.fftSize);
+      audioCtx.createMediaElementSource(voice).connect(analyser);
+      analyser.connect(audioCtx.destination);
+    };
+    function loudness() {
+      if (!analyser) return 0;
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const s of samples) sum += s * s;
+      return Math.sqrt(sum / samples.length);
+    }
+
+    // ── State ─────────────────────────────────────────────────
+    let started = false, busy = false, playing = false, polling = false, startedAt = 0;
+    let rec = null;
+    const name = (await fetch('/status').then((r) => r.json()).catch(() => ({}))).name || 'Hana';
+    $('name').textContent = name;
+    document.title = `${name} — Roamies waifu`;
+    $('start').querySelector('h1').textContent = name;
+
+    const LOUDEST_FLOOR = 0.05;
+    let loudest = 0.05, mouth = 0;
+
+    // ── Poll the server for her next clip ─────────────────────
+    async function pollVoice() {
+      if (!started || polling || playing) return;
+      polling = true;
+      try {
+        const { audio, heard, reply } = await (await fetch('/next')).json();
+        if (audio && !playing) {
+          if (heard) $('heard').textContent = `You: ${heard}`;
+          if (reply) $('reply').textContent = reply;
+          showError('');
+          playing = true;
+          setStatus('speaking', `${name} is talking...`);
+          voice.src = audio;
+          try { await voice.play(); }
+          catch (e) {
+            playing = false;
+            setStatus('idle', 'Click anywhere to allow sound');
+            showError('Browser blocked playback — click the page, then hold Talk again.');
+            fetch('/done', { method: 'POST' }).catch(() => {});
+          }
+        }
+      } catch { /* server restarting; keep polling */ }
+      finally { polling = false; }
+    }
+
+    voice.addEventListener('ended', () => {
+      playing = false; mouth = 0;
+      fetch('/done', { method: 'POST' }).catch(() => {}).finally(() => {
+        busy = false;
+        updateButtons();
+        setStatus('idle', 'Hold Talk or Space to speak');
+      });
+    });
+    voice.addEventListener('error', () => {
+      if (!playing) return;
+      playing = false;
+      fetch('/done', { method: 'POST' }).catch(() => {});
+      busy = false; updateButtons();
+      setStatus('idle', 'Hold Talk or Space to speak');
+      showError('Voice clip failed to play.');
+    });
+
+    // ── Microphone: hold to record, release to send (16 kHz mono WAV) ──
+    function downsample(chunks, fromRate, toRate = 16000) {
+      const total = chunks.reduce((n, c) => n + c.length, 0);
+      const merged = new Float32Array(total);
+      let o = 0;
+      for (const c of chunks) { merged.set(c, o); o += c.length; }
+      if (fromRate === toRate) return merged;
+      const ratio = fromRate / toRate;
+      const out = new Float32Array(Math.max(1, Math.floor(total / ratio)));
+      for (let i = 0; i < out.length; i++) {
+        const a = Math.floor(i * ratio), b = Math.min(total, Math.floor((i + 1) * ratio));
+        let sum = 0, n = 0;
+        for (let j = a; j < b; j++) { sum += merged[j]; n++; }
+        out[i] = n ? sum / n : 0;
+      }
+      return out;
+    }
+    function encodeWav(samples16k) {
+      const buf = new ArrayBuffer(44 + samples16k.length * 2);
+      const v = new DataView(buf);
+      const str = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + samples16k.length * 2, true); str(8, 'WAVE');
+      str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      str(36, 'data'); v.setUint32(40, samples16k.length * 2, true);
+      for (let i = 0; i < samples16k.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples16k[i]));
+        v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    async function startRec() {
+      if (!started || busy || rec) return;
+      if (!navigator.mediaDevices?.getUserMedia) { showError('This page needs a microphone (http://127.0.0.1 or localhost).'); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = ctx.createMediaStreamSource(stream);
+        const proc = ctx.createScriptProcessor(4096, 1, 1);
+        const chunks = [];
+        proc.onaudioprocess = (e) => {
+          chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+          e.outputBuffer.getChannelData(0).fill(0); // silent: never echo the mic
+        };
+        source.connect(proc); proc.connect(ctx.destination);
+        rec = { stream, ctx, source, proc, chunks, rate: ctx.sampleRate, startedAt: performance.now() };
+        showError('');
+        setStatus('listening', 'Listening... release to send');
+        $('talk').classList.add('held');
+      } catch (e) {
+        showError('Microphone unavailable: ' + (e?.message || e));
+      }
+    }
+
+    async function stopRec() {
+      if (!rec) return;
+      const r = rec;
+      rec = null;
+      $('talk').classList.remove('held');
+      try { r.proc.disconnect(); r.source.disconnect(); r.stream.getTracks().forEach((t) => t.stop()); await r.ctx.close(); } catch { /* already torn down */ }
+      if (performance.now() - r.startedAt < 200 || !r.chunks.length) {
+        setStatus('idle', 'Hold Talk or Space to speak');
+        return;
+      }
+      const wav = encodeWav(downsample(r.chunks, r.rate, 16000));
+      busy = true; updateButtons();
+      setStatus('thinking', `${name} is thinking...`);
+      try {
+        const res = await fetch('/listen', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (data.ok === false) {
+          busy = false; updateButtons(); setStatus('idle', 'Hold Talk or Space to speak');
+          showError(data.error || 'Heard nothing, try again.');
+          return;
+        }
+        $('heard').textContent = `You: ${data.heard}`;
+        $('reply').textContent = data.reply;
+        await pollVoice();
+        if (!playing) { busy = false; updateButtons(); setStatus('idle', 'Hold Talk or Space to speak'); }
+      } catch (e) {
+        busy = false; updateButtons(); setStatus('idle', 'Hold Talk or Space to speak');
+        showError('Voice turn failed: ' + (e?.message || e));
+      }
+    }
+
+    function updateButtons() {
+      const on = started && !busy;
+      $('talk').disabled = !on;
+      $('send').disabled = !on;
+      $('text').disabled = !on;
+    }
+
+    // ── Typed turns ───────────────────────────────────────────
+    async function sendText() {
+      const text = $('text').value.trim();
+      if (!started || busy || !text) return;
+      busy = true; updateButtons();
+      $('text').value = '';
+      showError('');
+      setStatus('thinking', `${name} is thinking...`);
+      try {
+        const res = await fetch('/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        $('heard').textContent = `You: ${data.heard}`;
+        $('reply').textContent = data.reply;
+        await pollVoice();
+        if (!playing) { busy = false; updateButtons(); setStatus('idle', 'Hold Talk or Space to speak'); }
+      } catch (e) {
+        busy = false; updateButtons(); setStatus('idle', 'Hold Talk or Space to speak');
+        showError('Turn failed: ' + (e?.message || e));
+      }
+    }
+
+    // ── Controls ──────────────────────────────────────────────
+    $('start').addEventListener('click', () => {
+      $('start').remove();
+      started = true;
+      wireAudio();
+      audioCtx.resume().catch(() => {});
+      updateButtons();
+      setStatus('idle', 'Hold Talk or Space to speak');
+      setInterval(pollVoice, 250);
+    });
+
+    $('talk').addEventListener('pointerdown', (e) => { e.preventDefault(); $('talk').setPointerCapture?.(e.pointerId); startRec(); });
+    $('talk').addEventListener('pointerup', (e) => { e.preventDefault(); stopRec(); });
+    $('talk').addEventListener('pointercancel', () => stopRec());
+
+    addEventListener('keydown', (e) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+      e.preventDefault();
+      startRec();
+    });
+    addEventListener('keyup', (e) => {
+      if (e.code !== 'Space') return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+      e.preventDefault();
+      stopRec();
+    });
+
+    $('send').addEventListener('click', sendText);
+    $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendText(); } });
+    $('reset').addEventListener('click', async () => {
+      if (busy || playing) return;
+      await fetch('/reset', { method: 'POST' }).catch(() => {});
+      $('heard').textContent = ''; $('reply').textContent = ''; showError('');
+    });
+
+    // ── Render loop ───────────────────────────────────────────
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const delta = clock.getDelta();
+      const level = playing ? loudness() : 0;
+      loudest = Math.max(LOUDEST_FLOOR, loudest * 0.995, level);
+      mouth += (level / loudest - mouth) * 0.5;
+      if (vrm) {
+        vrm.expressionManager?.setValue('aa', playing ? mouth : 0);
+        vrm.update(delta);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>

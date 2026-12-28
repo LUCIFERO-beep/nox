@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0a1416;color:#9fd;font:12px monospace;display:flex;flex-wrap:wrap} canvas{display:block;background:#0f1e22} #err{position:fixed;right:8px;top:8px;color:#f88;white-space:pre-wrap;z-index:9;text-align:right}
+</style></head><body>
+<div id="err"></div>
+<script>window.Roamie = {};</script>
+<script src="../people.js"></script>
+<script src="../lookfull.js"></script>
+<script src="../look3d.js"></script>
+<script src="../lookhana.js"></script>
+<script>
+window.onerror = (m, s, l) => { document.getElementById('err').textContent += m + ' @' + l + '\n'; };
+const base = { t: 0.7, open: 1, look: [0, 0], mode: null, voice: null, act: null, actA: 0, vx: 0, sq: 0, wide: 0, dizzy: 0, happy: 0, sleepy: 0, mouth: null, brow: null, reduced: false, level: 0 };
+const states = [['calm', {}], ['happy', { happy: 1, mouth: 'grin' }], ['talk', { mode: 'talk', level: 0.8, mouth: 'talk2' }]];
+const ro = Roamie.people.aizxxen;
+const tiles = [];
+for (const [label, st] of states) {
+  const cv = document.createElement('canvas'); cv.width = 480; cv.height = 660; document.body.appendChild(cv);
+  tiles.push({ cv, st });
+}
+let frames = 0;
+function loop() {
+  frames++;
+  for (const q of tiles) {
+    const c = q.cv.getContext('2d'); c.clearRect(0, 0, 480, 660);
+    ro.body({ ctx: c, put() {}, L: 4, th: () => 0.6 }, 240, 330, 140, Object.assign({}, base, { t: 0.7 + frames * 0.016 }, q.st));
+  }
+  document.title = 'hana ' + (Roamie.lookhana && Roamie.lookhana.status) + ' ' + (Roamie.lookhana && Roamie.lookhana.error) + ' frames ' + frames;
+  if (frames < 2000) requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>
